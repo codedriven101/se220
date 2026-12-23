@@ -27,6 +27,20 @@
     <script type="module" crossorigin src="/se220/assets/index-DUVLuNV6.js"></script>
     <link rel="stylesheet" crossorigin href="/se220/assets/index-vfb0gOWJ.css">
       <style>aside.group\/side>div:first-child>img{display:none!important}</style>
+    <script>
+      // shortcut: 1217 is a prebuilt Slidev deck under /se220/1217/, not an open-slide slide, so its
+      // index link is injected into the sidebar; replace with a real entry once se220 is rebuilt from source.
+      new MutationObserver(() => {
+        const side = document.querySelector('aside.group\\/side');
+        if (!side || side.querySelector('a[data-deck-1217]')) return;
+        const a = document.createElement('a');
+        a.href = '/se220/1217/';
+        a.setAttribute('data-deck-1217', '');
+        a.textContent = '計算機概論（1217）';
+        a.style.cssText = 'display:block;margin:0 8px 12px;padding:6px 10px;border-radius:6px;font-size:13px;color:inherit;text-decoration:none;border:1px solid color-mix(in oklch,currentColor 15%,transparent)';
+        side.firstElementChild.after(a);
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    </script>
   </head>
   <body>
     <div id="root"></div>
