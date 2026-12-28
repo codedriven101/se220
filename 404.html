@@ -1,8 +1,7 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/se220/assets/favicon-BjhY5prI.svg" type="image/svg+xml" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SE220</title>
     <meta property="og:title" content="SE220 教材" />
@@ -11,28 +10,70 @@
     <meta property="og:image:width" content="512" />
     <meta property="og:image:height" content="512" />
     <meta name="twitter:card" content="summary" />
-    <style>html{background-color:oklch(99% 0 0)}html.dark{background-color:oklch(14.5% 0 0)}html[data-translucent]{background-color:#0000}</style>
-    <script>
-      // Apply the stored theme before first paint; next-themes only runs
-      // after the bundle loads, which flashes white for dark-mode users.
-      let stored = null;
-      try {
-        stored = localStorage.getItem('theme');
-      } catch (_) {}
-      const dark =
-        stored === 'dark' ||
-        (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.classList.toggle('dark', dark);
-      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-      if (window.openSlideDesktop) {
-        document.documentElement.dataset.shell = 'desktop';
-        if (window.openSlideDesktop.translucent) document.documentElement.dataset.translucent = '';
-      }
-    </script>
-    <script type="module" crossorigin src="/se220/assets/index-Ca8UAtbz.js"></script>
-    <link rel="stylesheet" crossorigin href="/se220/assets/index-BENxY_X0.css">
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font: 16px/1.5 system-ui, sans-serif; }
+      form { display: grid; gap: 12px; width: min(320px, calc(100vw - 48px)); }
+      h1 { margin: 0; font-size: 24px; }
+      input, button { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid GrayText; }
+      button { background: CanvasText; color: Canvas; border-color: CanvasText; cursor: pointer; }
+      button:disabled { opacity: 0.6; cursor: wait; }
+      p { margin: 0; min-height: 1.5em; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <form>
+      <h1>SE220 教材</h1>
+      <label for="password">請輸入課程密碼</label>
+      <input id="password" type="password" autocomplete="current-password" required autofocus />
+      <button>進入</button>
+      <p role="alert"></p>
+    </form>
+    <script type="module">
+      // Service workers and crypto.subtle only exist on https (or localhost)
+      if (!isSecureContext) location.protocol = 'https:';
+
+      const form = document.querySelector('form');
+      const button = form.querySelector('button');
+      const message = form.querySelector('[role=alert]');
+
+      const deriveKey = async (password) => {
+        const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+        const salt = new TextEncoder().encode('se220');
+        return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 }, material, 256);
+      };
+
+      const opens = async (bits, data) => {
+        const key = await crypto.subtle.importKey('raw', bits, 'AES-GCM', false, ['decrypt']);
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12)).then(() => true, () => false);
+      };
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!navigator.serviceWorker) {
+          message.textContent = '這個瀏覽器不支援，請改用 Chrome 或 Safari 開啟（不要用 App 內建瀏覽器或無痕模式）。';
+          return;
+        }
+        button.disabled = true;
+        message.textContent = '驗證中…';
+        try {
+          const response = await fetch('/se220/index.html.enc', { cache: 'no-cache' });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const bits = await deriveKey(form.password.value);
+          if (await opens(bits, await response.arrayBuffer())) {
+            await (await caches.open('se220-gate')).put('/se220/key', new Response(bits));
+            await navigator.serviceWorker.register('/se220/sw.js');
+            await navigator.serviceWorker.ready;
+            location.reload();
+            return;
+          }
+          message.textContent = '密碼錯誤，請再試一次。';
+          form.password.select();
+        } catch (error) {
+          message.textContent = `載入失敗，請重新整理再試。（${error.message}）`;
+        }
+        button.disabled = false;
+      });
+    </script>
   </body>
 </html>
